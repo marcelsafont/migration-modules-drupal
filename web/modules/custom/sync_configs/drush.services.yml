@@ -1,0 +1,13 @@
+services:
+  paragraphs_configs.commands:
+    class: Drupal\sync_configs\Commands\ParagraphsConfigCommands
+    tags:
+      - { name: drush.command }
+  nodes_configs.commands:
+    class: Drupal\sync_configs\Commands\NodesConfigCommands
+    tags:
+      - { name: drush.command }
+  taxonomies_configs.commands:
+    class: Drupal\sync_configs\Commands\TaxonomiesConfigCommands
+    tags:
+      - { name: drush.command }

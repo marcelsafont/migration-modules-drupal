@@ -1,0 +1,7 @@
+name: 'Sync Configs'
+type: module
+description: 'Custom module that provides Drush commands for syncing configuration management.'
+core_version_requirement: ^10
+package: Custom
+dependencies:
+  - drupal:system

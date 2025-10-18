@@ -1,0 +1,29 @@
+# Ignore everything
+*
+
+# But don't ignore directories
+!*/
+
+# Allow web/modules/custom and its contents
+!web/
+!web/modules/
+!web/modules/custom/
+!web/modules/custom/**
+
+# Allow this .gitignore file
+!.gitignore
+
+# Common files you might want to keep
+
+vendor
+
+# Drupal specific ignores for the allowed directory
+web/modules/custom/**/node_modules/
+web/modules/custom/**/.sass-cache/
+web/modules/custom/**/css/
+web/modules/custom/**/js/
+web/modules/custom/**/*.css.map
+web/modules/custom/**/*.js.map
+web/modules/custom/**/bower_components/
+web/modules/custom/**/.DS_Store
+web/modules/custom/**/Thumbs.db

@@ -1,0 +1,16 @@
+id: articles
+label: 'Articles'
+migration_group: wordpress_migration
+source:
+  plugin: articles
+  key: wordpress
+  node_type: article
+process:
+  title: post_title
+destination:
+  plugin: entity:node
+  default_bundle: article
+# migration_dependencies:
+#   required:
+#     - paragraphs
+#     - media
