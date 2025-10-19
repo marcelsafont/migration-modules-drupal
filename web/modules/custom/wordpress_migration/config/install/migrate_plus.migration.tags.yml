@@ -1,0 +1,18 @@
+id: tags
+label: Tags
+migration_group: wordpress_migration
+source:
+  plugin: tags
+  key: wordpress
+  ids: term_id
+process:
+  vid:
+    plugin: static_map
+    source: taxonomy
+    map:
+      tags: category
+      topics: topics
+  name: name  # Term name
+  title: name
+destination:
+  plugin: entity:taxonomy_term

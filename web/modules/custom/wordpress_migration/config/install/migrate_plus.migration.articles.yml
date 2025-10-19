@@ -7,10 +7,17 @@ source:
   node_type: article
 process:
   title: post_title
+  field_topics:
+    plugin: sub_process
+    source: term_ids
+    process:
+      target_id:
+        - 
+          plugin: get_topic
+          source: term_id
 destination:
   plugin: entity:node
   default_bundle: article
-# migration_dependencies:
-#   required:
-#     - paragraphs
-#     - media
+migration_dependencies:
+  required:
+    - tags

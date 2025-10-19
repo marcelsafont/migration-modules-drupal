@@ -1,17 +1,17 @@
 <?php
 
-namespace Drupal\cova_migracio\Plugin\migrate\source;
+namespace Drupal\wordpress_migration\Plugin\migrate\source;
 
 use Drupal\migrate\Annotation\MigrateSource;
 use Drupal\migrate\Plugin\migrate\source\SqlBase;
 use Drupal\migrate\Row;
 
 /**
- * Minimalistic example for a SqlBase source plugin.
+ * Source plugin for SiteOrigin widgets from WordPress post content.
  *
  * @MigrateSource(
  *   id = "paragraphs",
- *   source_module = "cova_migracio",
+ *   source_module = "wordpress_migration",
  * )
  */
 class Paragraphs extends SqlBase {
@@ -19,25 +19,15 @@ class Paragraphs extends SqlBase {
   /**
    * {@inheritdoc}
    */
-  public function query() {
-    $field_name = $this->configuration['field_name'];
-    $field_names = array_map('trim', explode(',', $field_name));
-    $query = $this->select('paragraphs_item', 'p')
-    ->fields('p', [
-      'item_id',
-      'field_name',
-      'bundle'
-    ]);
-    $query->leftJoin('field_data_field_text', 'fdt', 'fdt.entity_id = p.item_id');
-    $query->addField('fdt', 'field_text_value');
-    // $query->leftJoin('field_data_field_title', 'fdti', 'fdti.entity_id = p.item_id');
-    // $query->addField('fdti', 'field_title_value');
-    // $query->leftJoin('field_data_field_link', 'fdtl', 'fdtl.entity_id = p.item_id');
-    // $query->addField('fdtl', ' field_link_url');
-    // $query->leftJoin('field_data_field_nested', 'fdtn', 'fdtn.entity_id = p.item_id');
-    // $query->addField('fdtn', 'field_nested_value');
-    // Add condition
-    $query->condition('p.field_name', $field_names, 'IN');
+   public function query() {
+    $query = $this->select('wp_posts', 'p')
+      ->fields('p', ['ID', 'post_title', 'post_content'])
+      ->condition('post_type', 'post')
+      ->condition('post_status', 'publish');
+    
+    // Only get posts that contain siteorigin widgets
+    $query->condition('post_content', '%[siteorigin_widget%', 'LIKE');
+    
     return $query;
   }
 
@@ -45,40 +35,133 @@ class Paragraphs extends SqlBase {
    * {@inheritdoc}
    */
   public function fields() {
-    $fields = [
-      'item_id' => $this->t('item_id' ),
-      'field_name' => $this->t('field_name'),
-      'field_text_value' => $this->t('field_text_value'),
-      'field_title_value' => $this->t('field_title_value'),
-      'bundle' => $this->t('bundle'),
+    return [
+      'ID' => $this->t('Post ID'),
+      'post_title' => $this->t('Post Title'),
+      'post_content' => $this->t('Post Content'),
+      'widget_id' => $this->t('Widget ID'),
+      'widget_type' => $this->t('Widget Type'),
+      'widget_data' => $this->t('Widget Data'),
+      'widget_order' => $this->t('Widget Order'),
     ];
-    return $fields;
   }
 
-  /**
-   * {@inheritdoc}
-   */
   public function getIds() {
     return [
-      "item_id" => [
-        'type' => 'integer',
-        'alias' => 'p'
-      ]
-
+      'widget_id' => [
+        'type' => 'string',
+      ],
     ];
   }
-
   /**
    * {@inheritdoc}
    */
   public function prepareRow(Row $row) {
-    // $item_id = $row->getSourceProperty('item_id');
-    // $nested_values = $this->getDatabase()->select('field_data_field_nested', 'fdtn')
-    //   ->fields('fdtn', ['field_nested_value'])
-    //   ->condition('entity_id', $item_id)
-    //   ->execute()
-    //   ->fetchCol();
-    // $row->setSourceProperty('field_nested_values', $nested_values);
+    // This method is not used in our custom iterator approach
+    // All processing is done in getWidgetRows()
     return parent::prepareRow($row);
+  }
+
+  /**
+   * Extract SiteOrigin widgets from post content.
+   *
+   * @param string $content
+   *   The post content.
+   * @param int $post_id
+   *   The post ID.
+   *
+   * @return array
+   *   Array of extracted widgets.
+   */
+  protected function extractSiteOriginWidgets($content, $post_id) {
+    $widgets = [];
+    
+    // Pattern to match siteorigin_widget shortcodes
+    $pattern = '/\[siteorigin_widget\s+([^\]]+)\](.*?)\[\/siteorigin_widget\]/s';
+    
+    if (preg_match_all($pattern, $content, $matches, PREG_SET_ORDER)) {
+      $order = 0;
+      foreach ($matches as $match) {
+        $order++;
+        
+        // Parse shortcode attributes
+        $attributes = $this->parseShortcodeAttributes($match[1]);
+        $widget_content = $match[2];
+        
+        // Create unique widget ID
+        $widget_id = $post_id . '_widget_' . $order;
+        
+        $widgets[] = [
+          'widget_id' => $widget_id,
+          'post_id' => $post_id,
+          'widget_type' => $attributes['class'] ?? 'unknown',
+          'widget_data' => $widget_content,
+          'widget_attributes' => serialize($attributes),
+          'widget_order' => $order,
+          'full_shortcode' => $match[0],
+        ];
+      }
+    }
+    
+    return $widgets;
+  }
+
+  /**
+   * Parse shortcode attributes.
+   *
+   * @param string $attr_string
+   *   The attribute string.
+   *
+   * @return array
+   *   Parsed attributes.
+   */
+  protected function parseShortcodeAttributes($attr_string) {
+    $attributes = [];
+    
+    // Pattern to match attribute="value" or attribute='value'
+    $pattern = '/(\w+)=(["\'])((?:(?!\2)[^\\\\]|\\\\.)*)\\2/';
+    
+    if (preg_match_all($pattern, $attr_string, $matches, PREG_SET_ORDER)) {
+      foreach ($matches as $match) {
+        $attributes[$match[1]] = stripslashes($match[3]);
+      }
+    }
+    
+    return $attributes;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function initializeIterator() {
+    $iterator = parent::initializeIterator();
+    return new \ArrayIterator($this->getWidgetRows());
+  }
+
+  /**
+   * Get all widget rows by processing each post.
+   *
+   * @return array
+   *   Array of widget rows.
+   */
+  protected function getWidgetRows() {
+    $widget_rows = [];
+    $iterator = parent::initializeIterator();
+    
+    foreach ($iterator as $row_data) {
+      $post_content = $row_data['post_content'] ?? '';
+      $post_id = $row_data['ID'] ?? 0;
+      
+      // Extract all widgets from this post
+      $widgets = $this->extractSiteOriginWidgets($post_content, $post_id);
+      
+      foreach ($widgets as $widget) {
+        // Merge post data with widget data
+        $widget_row = array_merge($row_data, $widget);
+        $widget_rows[] = $widget_row;
+      }
+    }
+    
+    return $widget_rows;
   }
 }

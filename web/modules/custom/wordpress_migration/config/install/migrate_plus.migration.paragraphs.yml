@@ -1,0 +1,10 @@
+id: paragraphs
+label: 'Parents paragraphs'
+migration_group: wordpress_migration
+source:
+  plugin: paragraphs
+  key: wordpress
+process:
+  field_title: title
+destination:
+  plugin: entity_reference_revisions:paragraph
